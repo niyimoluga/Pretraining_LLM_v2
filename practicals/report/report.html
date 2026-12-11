@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assignment 1 report (v2)</title>
+<style>
+  @page { size: A4; margin: 13mm 14mm 12mm 14mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9.6pt; line-height: 1.3; color: #111; margin: 0; }
+  h1 { font-size: 15pt; margin: 0 0 1mm 0; }
+  h2 { font-size: 11pt; margin: 3.2mm 0 1.2mm 0; border-bottom: 1px solid #bbb; padding-bottom: 0.6mm; }
+  p { margin: 0 0 1.6mm 0; }
+  ul { margin: 0 0 1.6mm 0; padding-left: 4.6mm; }
+  li { margin: 0 0 0.5mm 0; }
+  .meta { color: #444; font-size: 9.2pt; margin: 0 0 2.4mm 0; }
+  table { border-collapse: collapse; width: 100%; margin: 1.2mm 0 2mm 0; font-size: 9.0pt; }
+  th, td { border: 1px solid #999; padding: 0.9mm 1.4mm; text-align: left; }
+  th { background: #eef1f4; font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  code { font-family: Consolas, monospace; font-size: 8.9pt; background: #f2f2f2; padding: 0 0.6mm; }
+  figure { margin: 1.6mm 0 1.4mm 0; text-align: center; }
+  figure img { width: 100%; }
+  figcaption { font-size: 8.6pt; color: #333; margin-top: 0.6mm; }
+  .two { display: flex; gap: 5mm; }
+  .two > div { flex: 1; }
+  .small { font-size: 8.8pt; color: #333; }
+</style>
+</head>
+<body>
+
+<h1>Assignment 1 — Build and Train a Small Language Model</h1>
+<p class="meta">Olaniyi Moluga · Matriculation 12340366 · Fundamentals of LLMs, University of Graz ·
+GitHub <code>niyimoluga/Pretraining_LLM_v2</code> · Models <code>lanretto/llm-assignment1-v2</code>
+(revision <code>63cc1dc4…</code>)</p>
+
+<h2>1. Summary</h2>
+<p>I implemented a from-scratch decoder-only Transformer (causal attention with RoPE, pre-norm
+RMSNorm blocks, tied embeddings, gated feed-forward) and pre-trained two models for
+<strong>500,006,912 tokens each</strong>, differing in <strong>exactly one feature: depth</strong>. The baseline has
+<strong>8 layers (27.8M parameters)</strong>; the variant has <strong>12 layers (40.6M, +46 %)</strong>.
+Everything else — width, heads, context, batch, learning-rate schedule, seed, data, tokenizer and
+token budget — is identical. The deeper model reached <strong>1.3231</strong> bits per byte versus
+<strong>1.3453</strong> for the baseline (<strong>−0.0222 bpb, −1.65 %</strong>).</p>
+
+<h2>2. Data, split and tokenizer</h2>
+<p>Corpus <code>idealab-cs2/fundamentals-of-llms-training-data</code> (English FineWeb subset,
+revision <code>9624da98…</code>), 541,041 documents, split by whole documents with
+<strong>validation fraction 0.01 and seed 0</strong> → <strong>535,601 train / 5,440 validation</strong>
+documents (disjoint; 535,601 + 5,440 = 541,041). One byte-level BPE tokenizer with a
+<strong>4,096</strong>-token vocabulary was trained once and reused for every run. The encoded splits
+give 456,968,855 training tokens and 4,507,188 validation tokens (4.448 UTF-8 bytes per token).</p>
+<p><strong>Choice of validation size.</strong> 1 % is roughly 5,000 documents (~3 M tokens), enough to
+resolve bits-per-byte differences of a few thousandths between two similar models while keeping
+each of the 31 validations cheap; a larger split would slow every run without changing the
+conclusion, so I kept the course default for comparability.</p>
+
+<h2>3. The change (one feature)</h2>
+<table>
+  <tr><th>Setting</th><th>baseline</th><th>variant</th></tr>
+  <tr><td>Layers</td><td class="num">8</td><td class="num">12</td></tr>
+  <tr><td>Parameters</td><td class="num">27,795,968</td><td class="num">40,645,120 (+46.2 %)</td></tr>
+  <tr><td>FLOPs per token (6N + attention)</td><td class="num">191.9 M</td><td class="num">281.6 M (+46.7 %)</td></tr>
+  <tr><td>Total training FLOPs</td><td class="num">9.60 × 10<sup>16</sup></td><td class="num">1.41 × 10<sup>17</sup></td></tr>
+</table>
+<p class="small">Everything else is fixed: width 512, 8 heads, context 512, batch 32 × 512 = 16,384
+tokens/step, 30,518 steps, AdamW (β 0.9/0.95), weight decay 0.1, peak lr 1e-3 with 500-step warmup
+and cosine decay, gradient-norm clipping 1.0, float32, seed 0, SiLU activation in both.
+Because the provided initialisation scales residual projections by <code>0.02/sqrt(2·layers)</code>,
+changing depth also changes that constant, so unchanged parts cannot keep bit-identical initial
+weights; the seed and all other settings are held fixed.</p>
+
+<h2>4. Hardware (recorded deviation)</h2>
+<p>The course default is one RTX 2080 Ti (11 GB) on IT010146. The 12-layer model
+<strong>does not fit</strong> that card at batch 32 × context 512 — a measured
+<code>torch.OutOfMemoryError</code> at 10.05 GiB of 10.57 GiB. Both runs therefore used one
+<strong>A100-SXM4-80GB (IT010147)</strong>, run sequentially on the same card so the hardware is
+identical for both models. Grading is bits per byte, which is hardware-independent.</p>
+
+<h2>5. Results</h2>
+<table>
+  <tr><th>Model</th><th class="num">Vocab</th><th class="num">Parameters</th><th class="num">Trained tokens</th>
+      <th class="num">Best val bpb</th><th class="num">Runtime</th><th>Device</th></tr>
+  <tr><td>baseline (8 layers)</td><td class="num">4,096</td><td class="num">27,795,968</td>
+      <td class="num">500,006,912</td><td class="num">1.3453</td><td class="num">2.50 h</td>
+      <td>A100-SXM4-80GB, fp32</td></tr>
+  <tr><td>variant (12 layers)</td><td class="num">4,096</td><td class="num">40,645,120</td>
+      <td class="num">500,006,912</td><td class="num">1.3231</td><td class="num">3.65 h</td>
+      <td>A100-SXM4-80GB, fp32</td></tr>
+</table>
+<figure>
+  <img src="v2-comparison.png" alt="training loss, validation loss, validation bits per byte and gradient norm for both runs">
+  <figcaption>Training loss, validation loss, validation bits per byte and pre-clip gradient norm
+  versus tokens. Gradient norms exceed 1.0 only in the first few hundred steps, i.e. clipping is
+  active only at the start.</figcaption>
+</figure>
+
+<h2>6. Ablation: expected effect, results, conclusion</h2>
+<p><strong>Expected effect (recorded before running).</strong> Depth is the most direct capacity
+knob: more layers mean more computation per token and a larger parameter count, so I expected the
+12-layer model to reach a lower validation bits per byte at the same token budget, while being
+slower and starting more slowly because it has more parameters to optimise.</p>
+<p><strong>Results.</strong> The deeper model wins: <strong>1.3231 vs 1.3453 bpb (−0.0222, −1.65 %)</strong>
+for 46 % more parameters and 47 % more compute, at 1.46× the wall-clock time. The training
+trajectories match the expectation closely:</p>
+<table>
+  <tr><th class="num">Step</th><th class="num">Tokens</th><th class="num">8 layers bpb</th><th class="num">12 layers bpb</th><th class="num">delta</th></tr>
+  <tr><td class="num">0</td><td class="num">0</td><td class="num">3.4789</td><td class="num">3.4787</td><td class="num">−0.0002</td></tr>
+  <tr><td class="num">1,000</td><td class="num">16,384,000</td><td class="num">1.8219</td><td class="num">1.8523</td><td class="num">+0.0304</td></tr>
+  <tr><td class="num">4,000</td><td class="num">65,536,000</td><td class="num">1.5708</td><td class="num">1.5699</td><td class="num">−0.0009</td></tr>
+  <tr><td class="num">12,000</td><td class="num">196,608,000</td><td class="num">1.4545</td><td class="num">1.4409</td><td class="num">−0.0136</td></tr>
+  <tr><td class="num">24,000</td><td class="num">393,216,000</td><td class="num">1.3676</td><td class="num">1.3472</td><td class="num">−0.0205</td></tr>
+  <tr><td class="num">30,518</td><td class="num">500,006,912</td><td class="num">1.3453</td><td class="num">1.3231</td><td class="num">−0.0222</td></tr>
+</table>
+<p><strong>Conclusion.</strong> At this budget capacity still helps: the 12-layer model overtakes the
+baseline at about 4,000 steps (~65 M tokens, 13 % of the budget) and its lead then widens steadily to
+−1.65 % bpb. The early deficit is the expected slower optimisation of a larger parameter space, not a
+permanent handicap. Whether a further depth increase would keep helping is untested; at ~1.09 passes
+over the training split the model is not yet strongly data-limited, which is consistent with the gain.
+Both models converge far below the ≈2.70 bpb of a uniform guess over the vocabulary, and the 8-layer
+rerun reproduced an earlier independent run of the same configuration bit-for-bit (1.3453).</p>
+
+<h2>7. Tests and bug demonstration</h2>
+<p>Three tests in <code>tests/test_student.py</code>: <strong>T1</strong> causal masking (changing future
+tokens must not change earlier outputs), <strong>T2</strong> next-token alignment (exact shifted
+inputs/targets), <strong>T3</strong> one optimizer update (the <em>pre-clip</em> gradient norm is
+returned, gradients are cleared between steps, and <code>-100</code> targets are ignored). Explanations,
+including what each test would miss, are in <code>notes/TESTS.md</code>; the full suite is
+<strong>8 passed</strong>, and the tests are independent of depth.</p>
+<p><strong>Bug demonstration.</strong> Patch <code>notes/bug-demo.patch</code> flips the attention mask
+from <code>tril</code> to <code>triu</code>; T1 then fails (<code>notes/bug-demo-fail.txt</code>) because
+earlier positions can see the future, and reverting makes it pass
+(<code>notes/bug-demo-pass.txt</code>). The supplied end-to-end test also caught a real bug during
+development: <code>GPT.forward</code> used <code>view(-1)</code> on the targets, which are
+non-contiguous slices returned by <code>make_targets</code>; <code>reshape(-1)</code> fixed it.</p>
+
+<h2>8. Coding-agent use and sources</h2>
+<p>I used a coding agent (pi, locally and over SSH to the cluster) to scaffold the project, manage
+environments, keep documentation, run and monitor the training jobs, and help draft this report. All
+implementation decisions were reviewed and verified independently: the vectorised attention was checked
+against a naive per-position loop, the loss against a manual cross-entropy, and the optimizer step
+against a toy model with a known gradient norm. One training run was lost to a transient
+network-filesystem error while writing a checkpoint; the checkpoint writer was hardened with a retry
+(a change that cannot affect the training mathematics) and the run was repeated. Sources: the course
+notes and assignment specification, Karpathy's nanoGPT, the Stanford CS336 component-based approach,
+and the PyTorch documentation.</p>
+
+</body>
+</html>
