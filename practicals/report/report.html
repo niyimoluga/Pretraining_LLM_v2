@@ -89,8 +89,9 @@ identical for both models. Grading is bits per byte, which is hardware-independe
 <figure>
   <img src="v2-comparison.png" alt="training loss, validation loss, validation bits per byte and gradient norm for both runs">
   <figcaption>Training loss, validation loss, validation bits per byte and pre-clip gradient norm
-  versus tokens. Gradient norms exceed 1.0 only in the first few hundred steps, i.e. clipping is
-  active only at the start.</figcaption>
+  versus tokens. The pre-clip gradient norm exceeds the 1.0 clipping threshold mainly in the early
+  part of training, with occasional spikes later; clipping is therefore active only intermittently,
+  not continuously.</figcaption>
 </figure>
 
 <h2>6. Ablation: expected effect, results, conclusion</h2>
@@ -99,8 +100,10 @@ knob: more layers mean more computation per token and a larger parameter count, 
 12-layer model to reach a lower validation bits per byte at the same token budget, while being
 slower and starting more slowly because it has more parameters to optimise.</p>
 <p><strong>Results.</strong> The deeper model wins: <strong>1.3231 vs 1.3453 bpb (−0.0222, −1.65 %)</strong>
-for 46 % more parameters and 47 % more compute, at 1.46× the wall-clock time. The training
-trajectories match the expectation closely:</p>
+for 46 % more parameters and 47 % more compute, at 1.46× the wall-clock time. In per-token terms the
+validation perplexity (exp of the mean loss in nats) is <strong>≈25.9</strong> for the 8-layer model
+and <strong>≈24.6</strong> for the 12-layer model. The training trajectories match the expectation
+closely:</p>
 <table>
   <tr><th class="num">Step</th><th class="num">Tokens</th><th class="num">8 layers bpb</th><th class="num">12 layers bpb</th><th class="num">delta</th></tr>
   <tr><td class="num">0</td><td class="num">0</td><td class="num">3.4789</td><td class="num">3.4787</td><td class="num">−0.0002</td></tr>
@@ -113,18 +116,29 @@ trajectories match the expectation closely:</p>
 <p><strong>Conclusion.</strong> At this budget capacity still helps: the 12-layer model overtakes the
 baseline at about 4,000 steps (~65 M tokens, 13 % of the budget) and its lead then widens steadily to
 −1.65 % bpb. The early deficit is the expected slower optimisation of a larger parameter space, not a
-permanent handicap. Whether a further depth increase would keep helping is untested; at ~1.09 passes
-over the training split the model is not yet strongly data-limited, which is consistent with the gain.
-Both models converge far below the ≈2.70 bpb of a uniform guess over the vocabulary, and the 8-layer
-rerun reproduced an earlier independent run of the same configuration bit-for-bit (1.3453).</p>
+permanent handicap. Whether a further depth increase would keep helping is untested. The 500 M token
+budget corresponds to only ≈1.09 token views per training token, so under independent random-window
+sampling roughly <strong>a third of the corpus (e<sup>−1.09</sup> ≈ 33 %)</strong> is never seen at
+all — the model is therefore not yet strongly data-limited, which is consistent with the observed
+gain. Both models converge far below the ≈3.44 bpb of a uniform guess over the vocabulary
+(12 bits/token ÷ 3.49 bytes/token, the corpus average the evaluator counts), and the 8-layer
+configuration reproduced an earlier run of the same settings to four decimal places (1.3453).</p>
+<p><strong>Limitations.</strong> Both runs use a single seed (0). The 8-layer configuration reproduced
+an earlier run to four decimal places at the final checkpoint, which indicates low run-to-run noise,
+but a formal multi-seed sweep was not run. Depth was varied at one token budget only, so the result
+is specific to ~500 M tokens and ~1 pass over the data and does not establish where, if anywhere,
+the capacity gain saturates.</p>
 
 <h2>7. Tests and bug demonstration</h2>
 <p>Three tests in <code>tests/test_student.py</code>: <strong>T1</strong> causal masking (changing future
 tokens must not change earlier outputs), <strong>T2</strong> next-token alignment (exact shifted
 inputs/targets), <strong>T3</strong> one optimizer update (the <em>pre-clip</em> gradient norm is
 returned, gradients are cleared between steps, and <code>-100</code> targets are ignored). Explanations,
-including what each test would miss, are in <code>notes/TESTS.md</code>; the full suite is
-<strong>8 passed</strong>, and the tests are independent of depth.</p>
+including what each test would miss, are in <code>notes/TESTS.md</code>; the full local suite is
+<strong>8 passed</strong> (3 supplied + 4 student + 1 tokenizer). The uploaded bundle contains only the
+student tests against the variant's saved source, where it reports <strong>4 passed</strong> — the
+numbers differ only because the bundle ships a subset of the test files. The tests are independent of
+depth.</p>
 <p><strong>Bug demonstration.</strong> Patch <code>notes/bug-demo.patch</code> flips the attention mask
 from <code>tril</code> to <code>triu</code>; T1 then fails (<code>notes/bug-demo-fail.txt</code>) because
 earlier positions can see the future, and reverting makes it pass

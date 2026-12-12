@@ -45,10 +45,14 @@ it was requeued unchanged. See "Robustness patch" below.
 - The deeper model is **behind early** and **crosses over at ~4,000 steps (~65 M tokens, 13 % of the
   budget)**, then its lead widens steadily. This is the expected signature of a larger parameter
   space: slower early optimisation, better asymptote.
-- At ~1.09 passes over the training split the model is **not yet strongly data-limited**, which is
-  consistent with capacity still helping.
-- The 8-layer rerun reproduced an earlier independent run of the same configuration **bit-for-bit**
-  (1.3453 bpb at every checkpoint), so the comparison is a clean single-variable ablation.
+- The budget is ≈1.09 token views per training token, so under independent random-window sampling
+  about a third of the corpus (e^−1.09 ≈ 33 %) is never seen. The model is therefore **not yet
+  strongly data-limited**, consistent with capacity still helping.
+- The 8-layer configuration reproduced an earlier run of the same settings to four decimal places
+  (1.3453 bpb at the final checkpoint), indicating low run-to-run noise; a formal multi-seed sweep was
+  not run.
+- Per-token perplexity: **≈25.9** (8 layers), **≈24.6** (12 layers). Uniform-guess floor on this
+  corpus: ≈3.44 bpb (12 bits/token ÷ 3.49 bytes/token).
 
 ## Robustness patch (documented)
 

@@ -104,10 +104,16 @@ Validation loss and **bits per byte** (bpb) at selected checkpoints:
 
 - The 12-layer model is behind early (more parameters take longer to optimise), **crosses over at
   about step 4,000** (~65 M tokens, 13 % of the budget), and its lead widens steadily to −1.65 % bpb.
-- Step-0 losses agree to four decimals, and the 8-layer run reproduced an earlier independent run of
-  the same configuration bit-for-bit, so the comparison is a clean single-variable ablation.
-- For reference, a uniform guess over 4,096 tokens scores ≈2.70 bpb on this data; both models are far
-  below that.
+- Step-0 losses agree to four decimals, and the 8-layer configuration reproduced an earlier run of the
+  same settings to four decimal places at the final checkpoint, so the comparison is a clean
+  single-variable ablation.
+- Per-token perplexity (exp of the mean loss in nats) is **≈25.9** (8 layers) and **≈24.6** (12 layers).
+- For reference, a uniform guess over 4,096 tokens scores ≈3.44 bpb on this data (12 bits/token ÷ 3.49
+  bytes per token, the corpus average the evaluator counts); both models are far below that.
+- Because the budget is only ≈1.09 token views per training token, roughly a third of the corpus
+  (e^−1.09 ≈ 33 %) is never seen, so the model is not yet strongly data-limited — consistent with the
+  observed gain. Limitations: a single seed (0) was used and depth was varied at one token budget
+  only, so the result does not establish where the capacity gain saturates.
 
 ## Files
 
