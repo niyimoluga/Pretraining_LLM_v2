@@ -51,7 +51,8 @@ give 456,968,855 training tokens and 4,507,188 validation tokens. Token length d
 averaged: <strong>4.448 bytes</strong> if each of the 4,096 token <em>types</em> is weighted equally,
 but <strong>3.49 bytes</strong> when weighted by how often tokens actually <em>occur</em>
 (3.4901 on train, 3.4907 on validation). The evaluator counts the occurrence-weighted figure, so
-every bits-per-byte and perplexity conversion below uses <strong>3.49</strong>.</p>
+every bits-per-byte and perplexity conversion below uses <strong>3.49</strong> (3.4907 on
+validation).</p>
 <p><strong>Choice of validation size.</strong> 1 % is roughly 5,000 documents (~3 M tokens), enough to
 resolve bits-per-byte differences of a few thousandths between two similar models while keeping
 each of the 31 validations cheap; a larger split would slow every run without changing the
