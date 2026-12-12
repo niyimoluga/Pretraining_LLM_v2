@@ -89,9 +89,10 @@ identical for both models. Grading is bits per byte, which is hardware-independe
 <figure>
   <img src="v2-comparison.png" alt="training loss, validation loss, validation bits per byte and gradient norm for both runs">
   <figcaption>Training loss, validation loss, validation bits per byte and pre-clip gradient norm
-  versus tokens. The pre-clip gradient norm exceeds the 1.0 clipping threshold mainly in the early
-  part of training, with occasional spikes later; clipping is therefore active only intermittently,
-  not continuously.</figcaption>
+  versus tokens. The pre-clip gradient norm exceeds the 1.0 clipping threshold mainly in the first
+  ~100 M tokens — 87 logged steps for the 8-layer model (last at 75 M) and 120 for the 12-layer
+  model — with a single isolated late spike at ~335 M tokens for the 12-layer run. Clipping is
+  intermittent, not continuous.</figcaption>
 </figure>
 
 <h2>6. Ablation: expected effect, results, conclusion</h2>
@@ -121,11 +122,13 @@ budget corresponds to only ≈1.09 token views per training token, so under inde
 sampling roughly <strong>a third of the corpus (e<sup>−1.09</sup> ≈ 33 %)</strong> is never seen at
 all — the model is therefore not yet strongly data-limited, which is consistent with the observed
 gain. Both models converge far below the ≈3.44 bpb of a uniform guess over the vocabulary
-(12 bits/token ÷ 3.49 bytes/token, the corpus average the evaluator counts), and the 8-layer
-configuration reproduced an earlier run of the same settings to four decimal places (1.3453).</p>
-<p><strong>Limitations.</strong> Both runs use a single seed (0). The 8-layer configuration reproduced
-an earlier run to four decimal places at the final checkpoint, which indicates low run-to-run noise,
-but a formal multi-seed sweep was not run. Depth was varied at one token budget only, so the result
+(12 bits/token ÷ 3.49 bytes/token, the corpus average the evaluator counts). A repeat of the 8-layer
+configuration on a different A100 produced <strong>bit-identical model weights</strong> (all 58
+tensors element-wise equal, maximum difference 0.0) and an identical validation curve at all 32
+evaluation points, so the comparison is deterministic and cleanly single-variable.</p>
+<p><strong>Limitations.</strong> Both runs use a single seed (0). The repeat run reproduced the
+baseline exactly (identical weights and curve), which indicates negligible run-to-run noise on this
+setup, but a formal multi-seed sweep was not run. Depth was varied at one token budget only, so the result
 is specific to ~500 M tokens and ~1 pass over the data and does not establish where, if anywhere,
 the capacity gain saturates.</p>
 

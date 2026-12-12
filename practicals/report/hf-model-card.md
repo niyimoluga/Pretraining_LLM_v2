@@ -104,9 +104,13 @@ Validation loss and **bits per byte** (bpb) at selected checkpoints:
 
 - The 12-layer model is behind early (more parameters take longer to optimise), **crosses over at
   about step 4,000** (~65 M tokens, 13 % of the budget), and its lead widens steadily to −1.65 % bpb.
-- Step-0 losses agree to four decimals, and the 8-layer configuration reproduced an earlier run of the
-  same settings to four decimal places at the final checkpoint, so the comparison is a clean
-  single-variable ablation.
+- **Determinism verified:** the 8-layer configuration was run twice on different A100s; the two
+  checkpoints have bit-identical weights (all 58 tensors element-wise equal, max difference 0.0) and
+  identical validation loss at all 32 evaluation points, so the comparison is a clean single-variable
+  ablation.
+- Gradient norms exceed the 1.0 clipping threshold mainly in the first ~100 M tokens (87 logged steps
+  for 8 layers, 120 for 12 layers), with one isolated late spike at ~335 M tokens for the 12-layer
+  model; clipping is intermittent.
 - Per-token perplexity (exp of the mean loss in nats) is **≈25.9** (8 layers) and **≈24.6** (12 layers).
 - For reference, a uniform guess over 4,096 tokens scores ≈3.44 bpb on this data (12 bits/token ÷ 3.49
   bytes per token, the corpus average the evaluator counts); both models are far below that.

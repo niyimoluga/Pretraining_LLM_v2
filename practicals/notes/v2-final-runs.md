@@ -48,11 +48,17 @@ it was requeued unchanged. See "Robustness patch" below.
 - The budget is ≈1.09 token views per training token, so under independent random-window sampling
   about a third of the corpus (e^−1.09 ≈ 33 %) is never seen. The model is therefore **not yet
   strongly data-limited**, consistent with capacity still helping.
-- The 8-layer configuration reproduced an earlier run of the same settings to four decimal places
-  (1.3453 bpb at the final checkpoint), indicating low run-to-run noise; a formal multi-seed sweep was
-  not run.
+- **Determinism verified.** The 8-layer configuration was run twice, on two different A100s
+  (40 GB in the earlier run, 80 GB here). The two checkpoints have **bit-identical model weights**
+  (all 58 tensors element-wise equal, maximum absolute difference 0.0) and the validation curve is
+  **identical at all 32 evaluation points** (worst |delta val_loss| = 0.0). A formal multi-seed sweep
+  was not run, but run-to-run noise on this setup is nil.
 - Per-token perplexity: **≈25.9** (8 layers), **≈24.6** (12 layers). Uniform-guess floor on this
   corpus: ≈3.44 bpb (12 bits/token ÷ 3.49 bytes/token).
+- Gradient-norm spikes above the 1.0 clipping threshold: 87 logged steps for the 8-layer model (last
+  at 75 M tokens, max 11.2) and 120 for the 12-layer model (max 16.8; all but one within the first
+  100 M tokens, plus a single isolated spike at ~335 M tokens). Clipping is intermittent, not
+  continuous.
 
 ## Robustness patch (documented)
 
