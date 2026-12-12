@@ -73,7 +73,8 @@ x = x + down(activation(gate(h)) * up(h))
 | Dataset | [`idealab-cs2/fundamentals-of-llms-training-data`](https://huggingface.co/datasets/idealab-cs2/fundamentals-of-llms-training-data) (English FineWeb subset, ~1.5 GiB), revision `9624da98…` |
 | Documents | 541,041 total; split with **val fraction 0.01, seed 0** → **535,601 train / 5,440 validation** (whole documents, disjoint) |
 | Tokenizer | one byte-level BPE, vocab **4,096**, end-of-text token id 0, shared by both runs |
-| Encoded tokens | 456,968,855 train / 4,507,188 validation (4.448 bytes/token) |
+| Encoded tokens | 456,968,855 train / 4,507,188 validation |
+| Token length | 4.448 bytes averaged over token **types**; **3.49** bytes weighted by token **occurrences** (3.4901 train / 3.4907 validation) — the evaluator counts the latter, so all bpb↔PPL conversions use 3.49 |
 | Optimizer | AdamW (β = 0.9, 0.95), weight decay 0.1 on 2-D parameters |
 | Learning rate | peak 1e-3, 500-step warmup, cosine decay to 10 % |
 | Batch size | 32 sequences × 512 tokens = 16,384 tokens/step |

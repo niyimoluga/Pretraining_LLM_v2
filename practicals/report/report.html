@@ -47,7 +47,11 @@ revision <code>9624da98…</code>), 541,041 documents, split by whole documents 
 <strong>validation fraction 0.01 and seed 0</strong> → <strong>535,601 train / 5,440 validation</strong>
 documents (disjoint; 535,601 + 5,440 = 541,041). One byte-level BPE tokenizer with a
 <strong>4,096</strong>-token vocabulary was trained once and reused for every run. The encoded splits
-give 456,968,855 training tokens and 4,507,188 validation tokens (4.448 UTF-8 bytes per token).</p>
+give 456,968,855 training tokens and 4,507,188 validation tokens. Token length depends on how it is
+averaged: <strong>4.448 bytes</strong> if each of the 4,096 token <em>types</em> is weighted equally,
+but <strong>3.49 bytes</strong> when weighted by how often tokens actually <em>occur</em>
+(3.4901 on train, 3.4907 on validation). The evaluator counts the occurrence-weighted figure, so
+every bits-per-byte and perplexity conversion below uses <strong>3.49</strong>.</p>
 <p><strong>Choice of validation size.</strong> 1 % is roughly 5,000 documents (~3 M tokens), enough to
 resolve bits-per-byte differences of a few thousandths between two similar models while keeping
 each of the 31 validations cheap; a larger split would slow every run without changing the
@@ -122,7 +126,7 @@ budget corresponds to only ≈1.09 token views per training token, so under inde
 sampling roughly <strong>a third of the corpus (e<sup>−1.09</sup> ≈ 33 %)</strong> is never seen at
 all — the model is therefore not yet strongly data-limited, which is consistent with the observed
 gain. Both models converge far below the ≈3.44 bpb of a uniform guess over the vocabulary
-(12 bits/token ÷ 3.49 bytes/token, the corpus average the evaluator counts). A repeat of the 8-layer
+(12 bits/token ÷ 3.49 bytes/token, the occurrence-weighted average from §2). A repeat of the 8-layer
 configuration on a different A100 produced <strong>bit-identical model weights</strong> (all 58
 tensors element-wise equal, maximum difference 0.0) and an identical validation curve at all 32
 evaluation points, so the comparison is deterministic and cleanly single-variable.</p>

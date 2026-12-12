@@ -55,6 +55,10 @@ it was requeued unchanged. See "Robustness patch" below.
   was not run, but run-to-run noise on this setup is nil.
 - Per-token perplexity: **≈25.9** (8 layers), **≈24.6** (12 layers). Uniform-guess floor on this
   corpus: ≈3.44 bpb (12 bits/token ÷ 3.49 bytes/token).
+- Bytes per token has two valid averages: **4.448** over token *types* (each of the 4,096 ids weighted
+  equally) and **3.49** over token *occurrences* (3.4901 train / 3.4907 validation, frequency-weighted).
+  The evaluator counts occurrences, so every bpb↔PPL conversion uses 3.49; using 4.448 would wrongly
+  give PPL ≈63.
 - Gradient-norm spikes above the 1.0 clipping threshold: 87 logged steps for the 8-layer model (last
   at 75 M tokens, max 11.2) and 120 for the 12-layer model (max 16.8; all but one within the first
   100 M tokens, plus a single isolated spike at ~335 M tokens). Clipping is intermittent, not
